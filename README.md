@@ -7,6 +7,7 @@
 一个基于网页的 **QtScrcpy 键位映射可视化编辑器**：载入游戏截图 → 在画面上点选/拖动键位 → 自动生成 JSON → 一键写回 QtScrcpy（自动备份）。
 
 > 零依赖：只用 Python 标准库 + 浏览器，不用装任何包。
+> 支持 **Windows / macOS（含 Apple Silicon）/ Linux**。
 
 ## ⬇️ 下载
 
@@ -36,48 +37,106 @@
 - 🧹 **自动去黑边** — 本地截图带黑边时一键裁掉
 - 💓 **服务状态灯** — 页面顶部实时显示服务在线/断开
 - 🌐 **中/英切换** — 右上角按钮一键切换界面语言（自动记忆）
+- 🍎 **跨平台** — Windows、macOS（Intel 与 Apple Silicon）、Linux
+
+## 🖥️ 平台支持
+
+| 平台 | 支持 | 启动方式 |
+|---|---|---|
+| Windows 10/11 | ✅ | 双击 `启动键位编辑器.bat` |
+| macOS 12+（Intel / Apple Silicon） | ✅ | 双击 `启动键位编辑器.command` |
+| Linux | ✅ | `./start.sh` |
+
+### macOS 说明
+
+- 需要 **Python 3**：`brew install python3`（或从 python.org 下载 arm64 版，M 芯片原生支持）
+- 需要 **adb**：`brew install android-platform-tools`；如果已安装 QtScrcpy.app，也可直接用其自带 adb
+- 首次使用先给启动脚本可执行权限：
+
+  ```bash
+  chmod +x "启动键位编辑器.command"
+  ```
+
+- 若从网上下载的 zip 被 Gatekeeper 隔离（提示"无法验证开发者"），执行：
+
+  ```bash
+  xattr -dr com.apple.quarantine QtScrcpy-Keymap-Editor
+  ```
+
+- 工具会自动探测键位目录与 adb；如探测不到，可用环境变量指定：
+
+  ```bash
+  QTSCRCPY_KEYMAP_DIR="$HOME/Library/Application Support/QtScrcpy/QtScrcpy/keymap" \
+  ADB_PATH="$HOME/Library/Android/sdk/platform-tools/adb" \
+  ./启动键位编辑器.command
+  ```
 
 ## 🚀 快速开始
 
-1. 安装 [Python 3](https://www.python.org/)（Windows）
-2. 将本目录放到 QtScrcpy 的安装目录下（或任意位置，工具会自动拼接 `../keymap`、`../adb.exe`）
+### Windows
+
+1. 安装 [Python 3](https://www.python.org/downloads/)
+2. 将本目录放到 QtScrcpy 安装目录下（或任意位置，工具会自动拼接 `../keymap`、`../adb.exe`）
 3. 双击 **`启动键位编辑器.bat`**
 4. 浏览器自动打开 `http://127.0.0.1:8765`
 5. 点「从设备截图」→「＋ 添加键位」→ 在画面上点位置 → 直接按键盘键
 6. 点「直接替换」，回到 QtScrcpy 重新选择一次键位脚本并按下 `~` 开启映射
 
-> ⚠️ 启动后会有一个黑色命令行窗口，**请保持打开**（关闭即停止服务）。
+### macOS
+
+1. 安装 Python 3 与 adb（见上方说明）
+2. 将本目录放到任意位置（放在 `QtScrcpy.app` 旁边也可以）
+3. `chmod +x "启动键位编辑器.command"`
+4. 双击 **`启动键位编辑器.command`**（或在终端执行 `./启动键位编辑器.command`）
+5. 后续步骤同 Windows
+6. 若改完文件不生效，在 QtScrcpy 里重新选择一次键位脚本，再按 `~`
+
+### Linux
+
+```bash
+python3 server.py
+```
+
+> ⚠️ 启动后会有一个终端窗口，**请保持打开**（关闭即停止服务）。
 
 ## 📁 目录结构
 
 ```
 QtScrcpy-Keymap-Editor/
-├─ server.py          # 本地服务（Python 标准库）：读写键位 / adb 截图 / 自动备份
-├─ index.html         # 编辑器界面（Canvas + 原生 JS）
-├─ 启动键位编辑器.bat   # 一键启动（自动寻找 Python）
-├─ LICENSE            # MIT
+├─ server.py              # 本地服务（Python 标准库）：读写键位 / adb 截图 / 自动备份（跨平台）
+├─ index.html             # 编辑器界面（Canvas + 原生 JS，中/英切换）
+├─ 启动键位编辑器.bat       # Windows 启动
+├─ 启动键位编辑器.command   # macOS 启动
+├─ start.sh               # Linux 启动
+├─ README.md              # 中文说明
+├─ README_EN.md           # 英文说明
+├─ LICENSE                # MIT
 └─ docs/
    ├─ banner.png
-   └─ screenshot.png
+   ├─ screenshot.png      # 中文界面
+   └─ screenshot_en.png   # 英文界面
 ```
 
 ## ⚙️ 工作原理
 
-- `server.py` 在 `127.0.0.1:8765` 起一个本地 HTTP 服务，提供：
-  - `GET /api/info` 键位目录、设备列表
-  - `GET/POST /api/keymap` 读写键位 JSON
-  - `POST /api/capture` 调用 `adb screencap` 截图
-- 键位文件位置：
-  - **运行时（QtScrcpy 实际读取）**：`%APPDATA%\QtScrcpy\QtScrcpy\keymap\`
-  - **模板（安装目录自带）**：`<QtScrcpy>\keymap\`
-- 「直接替换」默认**两份都写**，并生成 `.bak-时间` 备份。
+- `server.py` 在 `127.0.0.1:8765` 起一个本地 HTTP 服务（Windows / macOS / Linux 通用），提供：
+  - `GET /api/info` — 键位目录、平台、设备列表
+  - `GET/POST /api/keymap` — 读写键位 JSON
+  - `POST /api/capture` — 调用 `adb screencap` 截图
+- 键位文件位置（自动探测；也可用环境变量 `QTSCRCPY_KEYMAP_DIR` 覆盖）：
+  - **Windows**：`%APPDATA%\QtScrcpy\QtScrcpy\keymap\`（运行时）、`<QtScrcpy>\keymap\`（模板）
+  - **macOS**：`~/Library/Application Support/QtScrcpy/.../keymap`、`~/Library/Preferences/QtScrcpy/.../keymap`、`.app` 内 `keymap` 等
+  - **Linux**：`~/.config/QtScrcpy/.../keymap`
+- 「直接替换」默认写入**运行时 + 模板**两处，并生成 `.bak-时间` 备份。
 
 ## ❓ 常见问题
 
 | 问题 | 解决 |
 |---|---|
-| 页面提示「服务已断开」 | 命令行窗口被关掉了，重新双击 `启动键位编辑器.bat` |
+| 页面提示「服务已断开」 | 终端/命令行窗口被关掉了，重新启动脚本 |
 | 点截图报 `Failed to fetch` | 同上，服务未运行或已断开 |
+| macOS 双击 `.command` 没反应 | 先 `chmod +x`，再检查是否被 Gatekeeper 隔离（见上方命令） |
+| macOS 提示找不到 adb | `brew install android-platform-tools`，或设置 `ADB_PATH` |
 | 键位坐标不准 | 用「从设备截图」；本地截图请先「自动去黑边」 |
 | 视角太飘/太木 | 调 `speedRatioX/Y`：**越小越灵敏，越大越迟钝** |
 | 改了文件不生效 | 在 QtScrcpy 里重新选择一次键位脚本，再按 `~` |
@@ -110,6 +169,7 @@ QtScrcpy-Keymap-Editor/
 ## 📜 更新日志
 
 - **v1.0.0** — 可视化编辑、设备截图、按下即绑定、鼠标侧键、小眼睛、自动备份、直接替换
+- **跨平台** — 新增 macOS（Intel / Apple Silicon）与 Linux 支持，界面中/英切换
 
 ## 📄 许可证
 
