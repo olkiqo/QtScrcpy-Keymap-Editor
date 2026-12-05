@@ -11,7 +11,7 @@
 
 ## ⬇️ 下载
 
-- **最新版 ZIP（v1.0.0）**：[QtScrcpy-Keymap-Editor-v1.0.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.0.0/QtScrcpy-Keymap-Editor-v1.0.0.zip)
+- **最新版 ZIP（v1.1.0）**：[QtScrcpy-Keymap-Editor-v1.1.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-v1.1.0.zip)
 - 或克隆仓库：`git clone https://github.com/olkiqo/QtScrcpy-Keymap-Editor.git`
 
 ## 界面预览
@@ -168,8 +168,8 @@ QtScrcpy-Keymap-Editor/
 
 ## 📜 更新日志
 
+- **v1.1.0** — 界面中/英双语切换（自动记忆）；新增 macOS（Intel / Apple Silicon）与 Linux 支持；`server.py` 跨平台，自动探测键位目录与 `adb`；打包保留 Unix 可执行权限
 - **v1.0.0** — 可视化编辑、设备截图、按下即绑定、鼠标侧键、小眼睛、自动备份、直接替换
-- **跨平台** — 新增 macOS（Intel / Apple Silicon）与 Linux 支持，界面中/英切换
 
 ## 📄 许可证
 
