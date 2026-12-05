@@ -12,6 +12,7 @@ A web-based **visual editor for QtScrcpy key mappings**: load a game screenshot,
 ## ⬇️ Download
 
 - **Latest ZIP (v1.1.0)**: [QtScrcpy-Keymap-Editor-v1.1.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-v1.1.0.zip)
+- **Standalone exe (no Python needed)**: [QtScrcpy-Keymap-Editor-standalone.exe](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-standalone.exe)
 - or clone the repo: `git clone https://github.com/olkiqo/QtScrcpy-Keymap-Editor.git`
 
 ## Screenshot
@@ -99,11 +100,22 @@ python3 server.py
 
 > ⚠️ Keep the terminal window open; closing it stops the server.
 
+### Standalone (Windows, no Python)
+
+Download `QtScrcpy-Keymap-Editor-standalone.exe`, place it **next to `QtScrcpy.exe`** (so it can find `adb.exe` and `keymap`), and double-click:
+
+- starts the local server in the background (no console window)
+- opens a chromeless app window (Edge/Chrome app mode)
+- closing that window exits the app
+
+> Single ~8.4 MB file with Python embedded — no Python install required.
+
 ## 📁 Project Structure
 
 ```
 QtScrcpy-Keymap-Editor/
 ├─ server.py              # Local server (Python stdlib): keymap read/write, adb capture, backups (cross-platform)
+├─ app.py                 # Standalone entry (bundled to a single exe with PyInstaller)
 ├─ index.html             # Editor UI (Canvas + vanilla JS, zh/en)
 ├─ 启动键位编辑器.bat       # Windows launcher
 ├─ 启动键位编辑器.command   # macOS launcher
