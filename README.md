@@ -12,6 +12,7 @@
 ## ⬇️ 下载
 
 - **最新版 ZIP（v1.1.0）**：[QtScrcpy-Keymap-Editor-v1.1.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-v1.1.0.zip)
+- **独立版 exe（免装 Python，双击即用）**：[QtScrcpy-Keymap-Editor-standalone.exe](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-standalone.exe)
 - 或克隆仓库：`git clone https://github.com/olkiqo/QtScrcpy-Keymap-Editor.git`
 
 ## 界面预览
@@ -99,11 +100,22 @@ python3 server.py
 
 > ⚠️ 启动后会有一个终端窗口，**请保持打开**（关闭即停止服务）。
 
+### 独立运行（Windows，免 Python）
+
+下载 `QtScrcpy-Keymap-Editor-standalone.exe`，**放到 QtScrcpy 目录下**（这样能自动找到 `adb.exe` 和 `keymap`），双击即可：
+
+- 后台自动启动本地服务（无终端窗口）
+- 弹出一个无地址栏的应用窗口（基于 Edge/Chrome 的 app 模式）
+- 关闭该窗口即退出
+
+> 单文件约 8.4 MB，已内置 Python 运行时，目标机器无需安装 Python。
+
 ## 📁 目录结构
 
 ```
 QtScrcpy-Keymap-Editor/
 ├─ server.py              # 本地服务（Python 标准库）：读写键位 / adb 截图 / 自动备份（跨平台）
+├─ app.py                 # 独立版入口（PyInstaller 打包成单文件 exe）
 ├─ index.html             # 编辑器界面（Canvas + 原生 JS，中/英切换）
 ├─ 启动键位编辑器.bat       # Windows 启动
 ├─ 启动键位编辑器.command   # macOS 启动
