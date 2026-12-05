@@ -6,6 +6,11 @@
 
 > 零依赖：只用 Python 标准库 + 浏览器，不用装任何包。
 
+## ⬇️ 下载
+
+- **最新版 ZIP（v1.0.0）**：[QtScrcpy-Keymap-Editor-v1.0.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.0.0/QtScrcpy-Keymap-Editor-v1.0.0.zip)
+- 或克隆仓库：`git clone https://github.com/olkiqo/QtScrcpy-Keymap-Editor.git`
+
 ## 界面预览
 
 ![截图](docs/screenshot.png)
