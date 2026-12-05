@@ -15,7 +15,13 @@ A web-based **visual editor for QtScrcpy key mappings**: load a game screenshot,
 
 ## Screenshot
 
+Chinese UI:
+
 ![screenshot](docs/screenshot.png)
+
+English UI:
+
+![English screenshot](docs/screenshot_en.png)
 
 ## ✨ Features
 
@@ -29,6 +35,7 @@ A web-based **visual editor for QtScrcpy key mappings**: load a game screenshot,
 - 📤 **Export / Replace** — download the JSON, or write it into QtScrcpy (runtime + template folders, with automatic `.bak-<time>` backups)
 - 🧹 **Auto-crop** — one click to strip black bars from local screenshots
 - 💓 **Service status light** — shows online/offline state in the page header
+- 🌐 **Chinese/English UI toggle** — one button in the header, remembered across sessions
 
 ## 🚀 Quick Start
 
