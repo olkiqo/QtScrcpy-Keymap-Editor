@@ -14,10 +14,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-QTDIR = os.path.dirname(BASE)
+if getattr(sys, "frozen", False):
+    # PyInstaller 打包：以 exe 所在目录作为 QtScrcpy 目录（放哪就探测哪）
+    EXE_DIR = os.path.dirname(os.path.abspath(sys.executable))
+    QTDIR = EXE_DIR
+else:
+    EXE_DIR = BASE
+    QTDIR = os.path.dirname(BASE)
 HOME = os.path.expanduser("~")
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
+PORT = None
 
 LOG_FILE = os.path.join(BASE, "_server.log")
 CAPTURE = os.path.join(BASE, "_capture.png")
@@ -67,6 +74,8 @@ TEMPLATE_KEYMAP_DIR = _first_dir(TEMPLATE_CANDIDATES)
 
 ADB_CANDIDATES = [
     os.environ.get("ADB_PATH"),
+    os.path.join(EXE_DIR, "adb.exe"),
+    os.path.join(EXE_DIR, "adb"),
     os.path.join(QTDIR, "adb.exe"),
     os.path.join(QTDIR, "adb"),
     os.path.join(QTDIR, "Contents", "MacOS", "adb"),
@@ -264,6 +273,7 @@ class H(BaseHTTPRequestHandler):
             except Exception: pass
 
 def serve():
+    global PORT
     port = 8765
     srv = None
     while srv is None:
@@ -273,6 +283,7 @@ def serve():
             port += 1
             if port > 8790:
                 raise
+    PORT = port
     url = "http://127.0.0.1:%d" % port
     flog("server start " + url)
     print("=" * 64)
