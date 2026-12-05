@@ -85,6 +85,14 @@ ADB_CANDIDATES = [
     "/usr/bin/adb",
 ]
 
+def info(s=""):
+    """noconsole 打包时 sys.stdout 可能为 None，避免 print 抛异常。"""
+    try:
+        if sys.stdout is not None:
+            print(s, flush=True)
+    except Exception:
+        pass
+
 def flog(msg):
     try:
         with open(LOG_FILE, "a", encoding="utf-8") as f:
@@ -289,14 +297,14 @@ def serve():
     PORT = port
     url = "http://127.0.0.1:%d" % port
     flog("server start " + url)
-    print("=" * 64)
-    print(" QtScrcpy Keymap Editor")
-    print(" URL: " + url)
-    print(" platform: " + sys.platform + "   adb: " + find_adb())
-    print(" runtime keymap: " + str(USER_KEYMAP_DIR))
-    print(" template keymap: " + str(TEMPLATE_KEYMAP_DIR))
-    print(" * Keep this window OPEN. Closing it stops the server. *")
-    print("=" * 64)
+    info("=" * 64)
+    info(" QtScrcpy Keymap Editor")
+    info(" URL: " + url)
+    info(" platform: " + sys.platform + "   adb: " + find_adb())
+    info(" runtime keymap: " + str(USER_KEYMAP_DIR))
+    info(" template keymap: " + str(TEMPLATE_KEYMAP_DIR))
+    info(" * Keep this window OPEN. Closing it stops the server. *")
+    info("=" * 64)
     if "--no-open" not in sys.argv:
         threading.Timer(0.7, lambda: webbrowser.open(url)).start()
     try:
