@@ -106,9 +106,12 @@ def find_adb():
     return "adb"
 
 def run(cmd, timeout=40, quiet=False):
+    kw = {}
+    if IS_WIN:
+        kw["creationflags"] = 0x08000000  # CREATE_NO_WINDOW：避免 adb 子进程弹黑窗
     if quiet:
-        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
-    return subprocess.run(cmd, capture_output=True, timeout=timeout)
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout, **kw)
+    return subprocess.run(cmd, capture_output=True, timeout=timeout, **kw)
 
 def adb_devices():
     try:
