@@ -7,6 +7,7 @@ English | [简体中文](README.md)
 A web-based **visual editor for QtScrcpy key mappings**: load a game screenshot, click/drag keys onto the picture, auto-generate the JSON, then write it back into QtScrcpy with one click (automatic backup).
 
 > Zero dependencies: Python standard library + a browser. Nothing to install.
+> Supported on **Windows / macOS (Intel & Apple Silicon) / Linux**.
 
 ## ⬇️ Download
 
@@ -36,51 +37,107 @@ English UI:
 - 🧹 **Auto-crop** — one click to strip black bars from local screenshots
 - 💓 **Service status light** — shows online/offline state in the page header
 - 🌐 **Chinese/English UI toggle** — one button in the header, remembered across sessions
+- 🍎 **Cross-platform** — Windows, macOS (Intel & Apple Silicon), Linux
+
+## 🖥️ Platform support
+
+| Platform | Supported | Launch |
+|---|---|---|
+| Windows 10/11 | ✅ | double-click `启动键位编辑器.bat` |
+| macOS 12+ (Intel / Apple Silicon) | ✅ | double-click `启动键位编辑器.command` |
+| Linux | ✅ | `./start.sh` |
+
+### macOS notes
+
+- Requires **Python 3**: `brew install python3` (or the arm64 build from python.org — native on Apple Silicon)
+- Requires **adb**: `brew install android-platform-tools`; if you already have QtScrcpy.app you can also use the adb bundled with it
+- Make the launcher executable the first time:
+
+  ```bash
+  chmod +x "启动键位编辑器.command"
+  ```
+
+- If the downloaded zip is quarantined by Gatekeeper ("cannot verify developer"), run:
+
+  ```bash
+  xattr -dr com.apple.quarantine QtScrcpy-Keymap-Editor
+  ```
+
+- The tool auto-detects the keymap folder and adb. Override with env vars if needed:
+
+  ```bash
+  QTSCRCPY_KEYMAP_DIR="$HOME/Library/Application Support/QtScrcpy/QtScrcpy/keymap" \
+  ADB_PATH="$HOME/Library/Android/sdk/platform-tools/adb" \
+  ./启动键位编辑器.command
+  ```
 
 ## 🚀 Quick Start
 
-1. Install [Python 3](https://www.python.org/) (Windows)
-2. Place this folder inside your QtScrcpy install directory (or anywhere — the tool auto-resolves `../keymap` and `../adb.exe`)
-3. Double-click **`启动键位编辑器.bat`** (Start Keymap Editor)
-4. The browser opens `http://127.0.0.1:8765`
-5. Click **"从设备截图" (Capture from device)** → **"＋ 添加键位" (Add key)** → click a position → press the keyboard key
-6. Click **"直接替换" (Replace)** → re-select the script in QtScrcpy and press `~` to enable the mapping
+### Windows
 
-> ⚠️ A black console window opens; keep it open — closing it stops the local service.
+1. Install [Python 3](https://www.python.org/downloads/)
+2. Place this folder inside your QtScrcpy install directory (or anywhere — the tool auto-resolves `../keymap` and `../adb.exe`)
+3. Double-click **`启动键位编辑器.bat`**
+4. The browser opens `http://127.0.0.1:8765`
+5. Click **"Capture"** → **"＋ Add key"** → click a position → press the keyboard key
+6. Click **"Replace"** → re-select the script in QtScrcpy and press `~` to enable the mapping
+
+### macOS
+
+1. Install Python 3 and adb (see notes above)
+2. Place this folder anywhere (next to `QtScrcpy.app` is fine)
+3. `chmod +x "启动键位编辑器.command"`
+4. Double-click **`启动键位编辑器.command`** (or run `./启动键位编辑器.command`)
+5. Same steps as Windows from there
+6. If changes don't apply, re-select the script in QtScrcpy and press `~`
+
+### Linux
+
+```bash
+python3 server.py
+```
+
+> ⚠️ Keep the terminal window open; closing it stops the server.
 
 ## 📁 Project Structure
 
 ```
 QtScrcpy-Keymap-Editor/
-├─ server.py            # Local server (Python stdlib): keymap read/write, adb capture, backups
-├─ index.html           # Editor UI (Canvas + vanilla JS)
-├─ 启动键位编辑器.bat     # One-click launcher (auto-detects Python)
-├─ README.md            # Chinese README
-├─ README_EN.md         # English README (this file)
-├─ LICENSE              # MIT
+├─ server.py              # Local server (Python stdlib): keymap read/write, adb capture, backups (cross-platform)
+├─ index.html             # Editor UI (Canvas + vanilla JS, zh/en)
+├─ 启动键位编辑器.bat       # Windows launcher
+├─ 启动键位编辑器.command   # macOS launcher
+├─ start.sh               # Linux launcher
+├─ README.md              # Chinese README
+├─ README_EN.md           # English README (this file)
+├─ LICENSE                # MIT
 └─ docs/
    ├─ banner.png
-   └─ screenshot.png
+   ├─ screenshot.png      # Chinese UI
+   └─ screenshot_en.png   # English UI
 ```
 
 ## ⚙️ How it works
 
-- `server.py` runs a local HTTP server on `127.0.0.1:8765` and exposes:
-  - `GET /api/info` — keymap dirs, device list
+- `server.py` runs a local HTTP server on `127.0.0.1:8765` (works on Windows / macOS / Linux) and exposes:
+  - `GET /api/info` — keymap dirs, platform, device list
   - `GET/POST /api/keymap` — read/write the keymap JSON
   - `POST /api/capture` — capture a screenshot via `adb screencap`
-- Keymap file locations:
-  - **Runtime (what QtScrcpy actually reads)**: `%APPDATA%\QtScrcpy\QtScrcpy\keymap\`
-  - **Template (shipped with the install)**: `<QtScrcpy>\keymap\`
-- "Replace" writes to **both** locations by default and keeps a `.bak-<time>` backup.
+- Keymap locations (auto-detected; override with `QTSCRCPY_KEYMAP_DIR`):
+  - **Windows**: `%APPDATA%\QtScrcpy\QtScrcpy\keymap\` (runtime), `<QtScrcpy>\keymap\` (template)
+  - **macOS**: `~/Library/Application Support/QtScrcpy/.../keymap`, `~/Library/Preferences/QtScrcpy/.../keymap`, `keymap` inside the `.app`, etc.
+  - **Linux**: `~/.config/QtScrcpy/.../keymap`
+- "Replace" writes to **both** the runtime and template locations by default and keeps a `.bak-<time>` backup.
 
 ## ❓ FAQ
 
 | Problem | Fix |
 |---|---|
-| Page says "service disconnected" | The console window was closed; re-run `启动键位编辑器.bat` |
+| Page says "service disconnected" | The console/terminal window was closed; restart the launcher |
 | Capture fails with `Failed to fetch` | Service not running; restart the launcher |
-| Positions are inaccurate | Use "Capture from device"; for local screenshots, use "Auto-crop" first |
+| macOS: double-clicking `.command` does nothing | `chmod +x` it first, and check Gatekeeper quarantine (see above) |
+| macOS: adb not found | `brew install android-platform-tools`, or set `ADB_PATH` |
+| Positions are inaccurate | Use "Capture"; for local screenshots, use "Auto-crop" first |
 | View is too twitchy / too slow | Tune `speedRatioX/Y`: **smaller = more sensitive, larger = slower** |
 | Changes not applied | Re-select the script in QtScrcpy, then press `~` |
 
@@ -112,6 +169,7 @@ QtScrcpy-Keymap-Editor/
 ## 📜 Changelog
 
 - **v1.0.0** — visual editing, device capture, press-to-bind, mouse side buttons, small eyes, auto-backup, one-click replace
+- **Cross-platform** — added macOS (Intel / Apple Silicon) and Linux support, plus zh/en UI toggle
 
 ## 📄 License
 
