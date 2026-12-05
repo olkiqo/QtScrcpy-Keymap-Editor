@@ -1,0 +1,13 @@
+# runtime / cache
+_capture.png
+_server.log
+__pycache__/
+*.pyc
+
+# backups
+*.bak-*
+*.bak
+
+# OS
+Thumbs.db
+.DS_Store
