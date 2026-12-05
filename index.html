@@ -89,6 +89,7 @@ textarea#jsonText{width:100%;height:100%;min-height:420px;resize:vertical;font-f
         <h4 data-i18n="h4View">视角参数 (mouseMoveMap)</h4>
         <div class="row"><label>startPos x</label><input type="number" id="mm_sx" step="0.01" min="0" max="1"></div>
         <div class="row"><label>startPos y</label><input type="number" id="mm_sy" step="0.01" min="0" max="1"></div>
+        <div class="row"><button id="sp_place" data-i18n="btnPlaceOnImage">在图上放置</button><span class="small" data-i18n="smallSPHint">视角锚点会以绿色准心显示在截图上</span></div>
         <div class="row"><label>speedRatioX</label><input type="number" id="mm_rx" step="0.05" min="0.001"><span class="small" data-i18n="smallSensitive">越小越灵敏</span></div>
         <div class="row"><label>speedRatioY</label><input type="number" id="mm_ry" step="0.05" min="0.001"></div>
       </section>
@@ -171,7 +172,8 @@ const I18N = {
     editNode: "编辑节点 #{n}", smallEyesLabel: "小眼睛 ",
     noNodeSelected: "选中节点后编辑（上方列表点一下）",
     pathsRuntime: "运行时: ", pathsDevice: "设备: ",
-    labelKeySuffix: " 键"
+    labelKeySuffix: " 键",
+    startPosLabel: "视角锚点", logSPPlaced: "视角锚点位置已设为 ({x}, {y})", hintPlaceSP: "请在画面上点击视角锚点位置", smallSPHint: "视角锚点会以绿色准心显示在截图上"
   },
   en: {
     title: "QtScrcpy Keymap Editor",
@@ -220,7 +222,8 @@ const I18N = {
     editNode: "Edit node #{n}", smallEyesLabel: "Small eyes ",
     noNodeSelected: "Select a node to edit (click the list above)",
     pathsRuntime: "Runtime: ", pathsDevice: "device: ",
-    labelKeySuffix: " key"
+    labelKeySuffix: " key",
+    startPosLabel: "View anchor", logSPPlaced: "View anchor set to ({x}, {y})", hintPlaceSP: "Click the view anchor position on the picture", smallSPHint: "The view anchor is shown as a green crosshair on the screenshot"
   }
 };
 let LANG = localStorage.getItem("kme_lang") || "zh";
@@ -231,7 +234,7 @@ const S = {
   keymap: null, file: "cj2.json",
   img: null, imgW: 0, imgH: 0,
   crop: null, fit: null, info: null,
-  sel: -1, drag: false, placeMode: false, awaitKey: false, placeSmallEyes: false, dragSE: false,
+  sel: -1, drag: false, placeMode: false, awaitKey: false, placeSmallEyes: false, dragSE: false, dragSP: false, placeStartPos: false,
 };
 let svcOk = true;
 
@@ -273,6 +276,7 @@ function updateHint(){
   const el = $("hint"); if(!el) return;
   if(S.awaitKey !== false){ el.textContent = t("hintAwait"); return; }
   if(S.placeSmallEyes){ el.textContent = t("hintPlaceSE"); return; }
+  if(S.placeStartPos){ el.textContent = t("hintPlaceSP"); return; }
   if(!S.img){ el.textContent = t("hintNoImage"); return; }
   el.textContent = tf("hintImage", {w:S.imgW, h:S.imgH});
 }
@@ -316,6 +320,16 @@ function ensureSE(){
 function hitSmallEyes(cx, cy){
   const se = getSE(); if(!se || !se.pos || !S.fit) return false;
   const p = normToCanvas(se.pos.x, se.pos.y);
+  return Math.hypot(p.x-cx, p.y-cy) < 14;
+}
+function getStartPos(){
+  if(!S.keymap || !S.keymap.mouseMoveMap) return null;
+  const sp = S.keymap.mouseMoveMap.startPos;
+  return sp || null;
+}
+function hitStartPos(cx, cy){
+  const sp = getStartPos(); if(!sp || sp.x===undefined || !S.fit) return false;
+  const p = normToCanvas(sp.x, sp.y);
   return Math.hypot(p.x-cx, p.y-cy) < 14;
 }
 
@@ -445,6 +459,23 @@ function draw(){
     ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(p.x+10, p.y-18, tw+8, 18);
     ctx.fillStyle = "#fff"; ctx.fillText(label, p.x+14, p.y-4);
   });
+  // 视角锚点 startPos
+  const sp = getStartPos();
+  if(sp && sp.x!==undefined){
+    const p = normToCanvas(sp.x, sp.y);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(80,220,120,.30)"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#4fd37a"; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p.x-15, p.y); ctx.lineTo(p.x+15, p.y);
+    ctx.moveTo(p.x, p.y-15); ctx.lineTo(p.x, p.y+15);
+    ctx.strokeStyle = "#4fd37a"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = "12px 'Microsoft YaHei'";
+    const label = t("startPosLabel");
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(p.x+12, p.y+2, tw+8, 18);
+    ctx.fillStyle = "#9dffbd"; ctx.fillText(label, p.x+16, p.y+16);
+  }
   const se = S.keymap && S.keymap.mouseMoveMap ? (Array.isArray(S.keymap.mouseMoveMap.smallEyes)? S.keymap.mouseMoveMap.smallEyes[0] : S.keymap.mouseMoveMap.smallEyes) : null;
   if(se && se.pos && se.pos.x!==undefined){
     const p = normToCanvas(se.pos.x, se.pos.y);
@@ -597,6 +628,7 @@ function bindParams(){
     mm.speedRatioX = parseFloat($("mm_rx").value||"2.2");
     mm.speedRatioY = parseFloat($("mm_ry").value||"1.0");
     syncJsonTab();
+    draw();
   };
   ["mm_sx","mm_sy","mm_rx","mm_ry"].forEach(id=>$(id).oninput = upd);
 }
@@ -631,8 +663,17 @@ function bindCanvas(){
       log(tf("logSEPlaced", {x:nrm0.nx.toFixed(3), y:nrm0.ny.toFixed(3)}));
       return;
     }
+    if(S.placeStartPos){
+      const c0 = canvasPos(ev), nrm0 = canvasToNorm(c0.x, c0.y);
+      if(!S.keymap.mouseMoveMap) S.keymap.mouseMoveMap = {};
+      S.keymap.mouseMoveMap.startPos = {x:clamp(nrm0.nx), y:clamp(nrm0.ny)};
+      S.placeStartPos = false; renderAll(); syncJsonTab(); updateHint();
+      log(tf("logSPPlaced", {x:nrm0.nx.toFixed(3), y:nrm0.ny.toFixed(3)}));
+      return;
+    }
     const c = canvasPos(ev);
     if(hitSmallEyes(c.x, c.y)){ S.dragSE = true; cv.setPointerCapture(ev.pointerId); return; }
+    if(hitStartPos(c.x, c.y)){ S.dragSP = true; cv.setPointerCapture(ev.pointerId); return; }
     const hit = hitNode(c.x, c.y);
     if(S.placeMode){
       S.placeMode = false;
@@ -650,13 +691,14 @@ function bindCanvas(){
   });
   cv.addEventListener("pointermove", ev=>{
     if(S.dragSE){ const c=canvasPos(ev), nrm=canvasToNorm(c.x,c.y); const se=getSE(); if(se){ se.pos={x:clamp(nrm.nx),y:clamp(nrm.ny)}; draw(); syncJsonTab(); } return; }
+    if(S.dragSP){ const c=canvasPos(ev), nrm=canvasToNorm(c.x,c.y); if(!S.keymap.mouseMoveMap) S.keymap.mouseMoveMap={}; S.keymap.mouseMoveMap.startPos={x:clamp(nrm.nx),y:clamp(nrm.ny)}; renderParams(); draw(); syncJsonTab(); return; }
     if(!S.drag || S.sel<0 || !S.img) return;
     const c = canvasPos(ev), nrm = canvasToNorm(c.x, c.y);
     const n = S.keymap.keyMapNodes[S.sel];
     setPos(n, clamp(nrm.nx), clamp(nrm.ny));
     draw(); syncJsonTab();
   });
-  cv.addEventListener("pointerup", ev=>{ S.drag = false; S.dragSE = false; });
+  cv.addEventListener("pointerup", ev=>{ S.drag = false; S.dragSE = false; S.dragSP = false; });
   cv.addEventListener("pointercancel", ev=>{ S.drag = false; });
 }
 function clamp(v){ return Math.max(0, Math.min(1, v)); }
@@ -743,6 +785,7 @@ function bindUI(){
   });
   $("se_bind").onclick = ()=>{ ensureSE(); S.awaitKey = "SE"; S.placeSmallEyes=false; updateHint(); log(t("logSEBind")); };
   $("se_place").onclick = ()=>{ ensureSE(); S.placeSmallEyes = true; S.awaitKey=false; updateHint(); log(t("logSEPlace")); };
+  $("sp_place").onclick = ()=>{ if(!S.keymap) return; S.placeStartPos = true; S.placeSmallEyes=false; S.awaitKey=false; updateHint(); log(t("hintPlaceSP")); };
   $("se_key").oninput = ()=>{ const se=ensureSE(); se.key=$("se_key").value; syncJsonTab(); };
   $("se_x").oninput = ()=>{ const se=ensureSE(); se.pos.x=parseFloat($("se_x").value||"0"); draw(); syncJsonTab(); };
   $("se_y").oninput = ()=>{ const se=ensureSE(); se.pos.y=parseFloat($("se_y").value||"0"); draw(); syncJsonTab(); };
