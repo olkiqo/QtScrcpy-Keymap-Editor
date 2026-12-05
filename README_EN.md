@@ -31,7 +31,7 @@ English UI:
 - ⌨️ **Press-to-bind** — after placing a node, just press the keyboard key; it is converted to the QtScrcpy `Key_XX` name automatically
 - 🖱️ **Full mouse button support** — Left / Middle / Right / Mouse 4-5 (`XButton1` / `XButton2`)
 - 👁️ **Small eyes (free look)** — configurable trigger key and position (type fixed to `KMT_CLICK`)
-- 🎚️ **View parameters** — edit `startPos` and `speedRatioX/Y` directly (smaller = more sensitive)
+- 🎚️ **View parameters** — edit `startPos` and `speedRatioX/Y` directly (smaller = more sensitive); `startPos` is drawn as a green crosshair on the screenshot and can be dragged or placed with "Place on image"
 - 📝 **Raw JSON tab** — two-way sync between visual editor and raw JSON
 - 📤 **Export / Replace** — download the JSON, or write it into QtScrcpy (runtime + template folders, with automatic `.bak-<time>` backups)
 - 🧹 **Auto-crop** — one click to strip black bars from local screenshots
