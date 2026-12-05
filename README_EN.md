@@ -11,7 +11,7 @@ A web-based **visual editor for QtScrcpy key mappings**: load a game screenshot,
 
 ## ⬇️ Download
 
-- **Latest ZIP (v1.0.0)**: [QtScrcpy-Keymap-Editor-v1.0.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.0.0/QtScrcpy-Keymap-Editor-v1.0.0.zip)
+- **Latest ZIP (v1.1.0)**: [QtScrcpy-Keymap-Editor-v1.1.0.zip](https://github.com/olkiqo/QtScrcpy-Keymap-Editor/releases/download/v1.1.0/QtScrcpy-Keymap-Editor-v1.1.0.zip)
 - or clone the repo: `git clone https://github.com/olkiqo/QtScrcpy-Keymap-Editor.git`
 
 ## Screenshot
@@ -168,8 +168,8 @@ QtScrcpy-Keymap-Editor/
 
 ## 📜 Changelog
 
+- **v1.1.0** — Chinese/English UI toggle (remembered); added macOS (Intel / Apple Silicon) and Linux support; `server.py` is now cross-platform with auto-detection of keymap dirs and `adb`; zip preserves Unix executable bits
 - **v1.0.0** — visual editing, device capture, press-to-bind, mouse side buttons, small eyes, auto-backup, one-click replace
-- **Cross-platform** — added macOS (Intel / Apple Silicon) and Linux support, plus zh/en UI toggle
 
 ## 📄 License
 
