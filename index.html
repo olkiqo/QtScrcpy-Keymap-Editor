@@ -97,6 +97,7 @@ textarea#jsonText{width:100%;height:100%;min-height:420px;resize:vertical;font-f
         <h4 data-i18n="h4SmallEyes">小眼睛 smallEyes（视野）</h4>
         <div class="row"><label data-i18n="labelTrigger">触发键</label><input type="text" id="se_key" style="width:110px"><button id="se_bind" data-i18n="btnBindShort">⌨ 按下绑定</button></div>
         <div class="row"><label data-i18n="labelPos">位置</label><input type="number" id="se_x" step="0.002" min="0" max="1" style="width:88px"><input type="number" id="se_y" step="0.002" min="0" max="1" style="width:88px"><button id="se_place" data-i18n="btnPlaceOnImage">在图上放置</button></div>
+        <div class="row"><button id="se_del" class="warn" data-i18n="btnDeleteSmallEyes">删除小眼睛</button><span class="small" data-i18n="smallSEDeleteHint">删除后 mouseMoveMap.smallEyes 会被移除</span></div>
         <div class="small" data-i18n="smallSmallEyesType">类型固定为 KMT_CLICK（小眼睛＝普通点击）</div>
       </section>
       <section>
@@ -173,7 +174,8 @@ const I18N = {
     noNodeSelected: "选中节点后编辑（上方列表点一下）",
     pathsRuntime: "运行时: ", pathsDevice: "设备: ",
     labelKeySuffix: " 键",
-    startPosLabel: "视角锚点", logSPPlaced: "视角锚点位置已设为 ({x}, {y})", hintPlaceSP: "请在画面上点击视角锚点位置", smallSPHint: "视角锚点会以绿色准心显示在截图上"
+    startPosLabel: "视角锚点", logSPPlaced: "视角锚点位置已设为 ({x}, {y})", hintPlaceSP: "请在画面上点击视角锚点位置", smallSPHint: "视角锚点会以绿色准心显示在截图上",
+    btnDeleteSmallEyes: "删除小眼睛", logSEDeleted: "已删除小眼睛配置", logNoSE: "当前没有小眼睛配置", smallSEDeleteHint: "删除后 mouseMoveMap.smallEyes 会被移除"
   },
   en: {
     title: "QtScrcpy Keymap Editor",
@@ -223,7 +225,8 @@ const I18N = {
     noNodeSelected: "Select a node to edit (click the list above)",
     pathsRuntime: "Runtime: ", pathsDevice: "device: ",
     labelKeySuffix: " key",
-    startPosLabel: "View anchor", logSPPlaced: "View anchor set to ({x}, {y})", hintPlaceSP: "Click the view anchor position on the picture", smallSPHint: "The view anchor is shown as a green crosshair on the screenshot"
+    startPosLabel: "View anchor", logSPPlaced: "View anchor set to ({x}, {y})", hintPlaceSP: "Click the view anchor position on the picture", smallSPHint: "The view anchor is shown as a green crosshair on the screenshot",
+    btnDeleteSmallEyes: "Delete small eyes", logSEDeleted: "Small-eyes config deleted", logNoSE: "No small-eyes config to delete", smallSEDeleteHint: "Removes mouseMoveMap.smallEyes"
   }
 };
 let LANG = localStorage.getItem("kme_lang") || "zh";
@@ -321,6 +324,17 @@ function hitSmallEyes(cx, cy){
   const se = getSE(); if(!se || !se.pos || !S.fit) return false;
   const p = normToCanvas(se.pos.x, se.pos.y);
   return Math.hypot(p.x-cx, p.y-cy) < 14;
+}
+function deleteSE(){
+  if(!S.keymap || !S.keymap.mouseMoveMap || !S.keymap.mouseMoveMap.smallEyes){
+    log(t("logNoSE"));
+    return;
+  }
+  delete S.keymap.mouseMoveMap.smallEyes;
+  S.placeSmallEyes = false;
+  S.awaitKey = false;
+  renderAll(); syncJsonTab(); updateHint();
+  log(t("logSEDeleted"));
 }
 function getStartPos(){
   if(!S.keymap || !S.keymap.mouseMoveMap) return null;
@@ -614,7 +628,7 @@ function renderParams(){
   $("mm_rx").value = mm.speedRatioX!==undefined?mm.speedRatioX:2.2;
   $("mm_ry").value = mm.speedRatioY!==undefined?mm.speedRatioY:1.0;
   const se = getSE();
-  $("se_key").value = se ? (se.key||"") : "Key_Alt";
+  $("se_key").value = se ? (se.key||"") : "";
   $("se_x").value = se && se.pos ? se.pos.x : "";
   $("se_y").value = se && se.pos ? se.pos.y : "";
 }
@@ -786,6 +800,7 @@ function bindUI(){
   $("se_bind").onclick = ()=>{ ensureSE(); S.awaitKey = "SE"; S.placeSmallEyes=false; updateHint(); log(t("logSEBind")); };
   $("se_place").onclick = ()=>{ ensureSE(); S.placeSmallEyes = true; S.awaitKey=false; updateHint(); log(t("logSEPlace")); };
   $("sp_place").onclick = ()=>{ if(!S.keymap) return; S.placeStartPos = true; S.placeSmallEyes=false; S.awaitKey=false; updateHint(); log(t("hintPlaceSP")); };
+  $("se_del").onclick = deleteSE;
   $("se_key").oninput = ()=>{ const se=ensureSE(); se.key=$("se_key").value; syncJsonTab(); };
   $("se_x").oninput = ()=>{ const se=ensureSE(); se.pos.x=parseFloat($("se_x").value||"0"); draw(); syncJsonTab(); };
   $("se_y").oninput = ()=>{ const se=ensureSE(); se.pos.y=parseFloat($("se_y").value||"0"); draw(); syncJsonTab(); };
