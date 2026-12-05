@@ -1,22 +1,78 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""QtScrcpy 键位映射可视化编辑器 - 本地服务端（仅用 Python 标准库）
+"""QtScrcpy 键位映射可视化编辑器 - 本地服务端（Windows / macOS / Linux，仅用 Python 标准库）
 
-启动后请保持命令行窗口打开；关闭窗口 = 停止服务（页面会提示"服务已断开"）。
+启动后请保持命令行窗口打开；关闭窗口 = 停止服务。
 日志写入同目录 _server.log。
+
+环境变量（可选）：
+  QTSCRCPY_KEYMAP_DIR  指定运行时键位目录
+  ADB_PATH             指定 adb 可执行文件
 """
-import os, json, shutil, subprocess, datetime, webbrowser, threading, sys, traceback
+import os, sys, json, shutil, subprocess, datetime, webbrowser, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-QTDIR = os.path.dirname(BASE)  # 本工具位于 QtScrcpy 目录下的 keymap_tool
-DESKTOP_KEYMAP = os.path.join(QTDIR, "keymap")
-APPDATA_KEYMAP = os.path.join(os.environ.get("APPDATA", ""), "QtScrcpy", "QtScrcpy", "keymap")
-CAPTURE = os.path.join(BASE, "_capture.png")
-LOG_FILE = os.path.join(BASE, "_server.log")
+QTDIR = os.path.dirname(BASE)
+HOME = os.path.expanduser("~")
+IS_WIN = sys.platform.startswith("win")
+IS_MAC = sys.platform == "darwin"
 
-ADB_CANDIDATES = [os.path.join(QTDIR, "adb.exe"), os.path.join(QTDIR, "adb"), "adb"]
+LOG_FILE = os.path.join(BASE, "_server.log")
+CAPTURE = os.path.join(BASE, "_capture.png")
+
+def _first_dir(paths):
+    for p in paths:
+        if p and os.path.isdir(p):
+            return p
+    return None
+
+# ---- keymap 目录候选（按平台）----
+if IS_WIN:
+    _appdata = os.environ.get("APPDATA", "")
+    USER_CANDIDATES = [
+        os.environ.get("QTSCRCPY_KEYMAP_DIR"),
+        os.path.join(_appdata, "QtScrcpy", "QtScrcpy", "keymap") if _appdata else None,
+        os.path.join(_appdata, "QtScrcpy", "keymap") if _appdata else None,
+    ]
+    TEMPLATE_CANDIDATES = [os.path.join(QTDIR, "keymap")]
+elif IS_MAC:
+    USER_CANDIDATES = [
+        os.environ.get("QTSCRCPY_KEYMAP_DIR"),
+        os.path.join(HOME, "Library", "Application Support", "QtScrcpy", "QtScrcpy", "keymap"),
+        os.path.join(HOME, "Library", "Application Support", "QtScrcpy", "keymap"),
+        os.path.join(HOME, "Library", "Preferences", "QtScrcpy", "QtScrcpy", "keymap"),
+        os.path.join(HOME, "Library", "Preferences", "QtScrcpy", "keymap"),
+    ]
+    TEMPLATE_CANDIDATES = [
+        os.path.join(QTDIR, "keymap"),
+        os.path.join(QTDIR, "Contents", "MacOS", "keymap"),
+        os.path.join(QTDIR, "Contents", "Resources", "keymap"),
+        os.path.join(QTDIR, "..", "keymap"),
+    ]
+else:  # Linux
+    _xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+    USER_CANDIDATES = [
+        os.environ.get("QTSCRCPY_KEYMAP_DIR"),
+        os.path.join(_xdg, "QtScrcpy", "QtScrcpy", "keymap"),
+        os.path.join(_xdg, "QtScrcpy", "keymap"),
+    ]
+    TEMPLATE_CANDIDATES = [os.path.join(QTDIR, "keymap")]
+
+USER_KEYMAP_DIR = _first_dir(USER_CANDIDATES) or next((p for p in USER_CANDIDATES if p), None)
+TEMPLATE_KEYMAP_DIR = _first_dir(TEMPLATE_CANDIDATES)
+
+ADB_CANDIDATES = [
+    os.environ.get("ADB_PATH"),
+    os.path.join(QTDIR, "adb.exe"),
+    os.path.join(QTDIR, "adb"),
+    os.path.join(QTDIR, "Contents", "MacOS", "adb"),
+    "adb",
+    "/opt/homebrew/bin/adb",
+    "/usr/local/bin/adb",
+    "/usr/bin/adb",
+]
 
 def flog(msg):
     try:
@@ -27,8 +83,15 @@ def flog(msg):
 
 def find_adb():
     for p in ADB_CANDIDATES:
-        if os.path.isfile(p):
-            return p
+        if not p:
+            continue
+        if os.path.isabs(p):
+            if os.path.isfile(p):
+                return p
+        else:
+            w = shutil.which(p)
+            if w:
+                return w
     return "adb"
 
 def run(cmd, timeout=40, quiet=False):
@@ -69,23 +132,37 @@ def capture(serial=None):
     flog("capture ok %dx%d from %s" % (w, h, serial))
     return serial, w, h
 
+def keymap_dirs():
+    dirs = []
+    if USER_KEYMAP_DIR:
+        dirs.append(USER_KEYMAP_DIR)
+    if TEMPLATE_KEYMAP_DIR and TEMPLATE_KEYMAP_DIR not in dirs:
+        dirs.append(TEMPLATE_KEYMAP_DIR)
+    return dirs
+
 def read_keymap(filename):
-    for d in (APPDATA_KEYMAP, DESKTOP_KEYMAP):
+    for d in keymap_dirs():
         p = os.path.join(d, filename)
         if os.path.isfile(p):
             with open(p, "r", encoding="utf-8-sig") as f:
                 return p, f.read()
     return None, None
 
-def write_keymap(filename, text, targets):
-    json.loads(text)  # 先校验合法
+def target_dirs(targets):
     dirs = []
+    if targets in ("both", "appdata") and USER_KEYMAP_DIR:
+        dirs.append(USER_KEYMAP_DIR)
     if targets in ("both", "desktop"):
-        dirs.append(DESKTOP_KEYMAP)
-    if targets in ("both", "appdata"):
-        dirs.append(APPDATA_KEYMAP)
+        d = TEMPLATE_KEYMAP_DIR or USER_KEYMAP_DIR
+        if d and d not in dirs:
+            dirs.append(d)
+    return dirs
+
+def write_keymap(filename, text, targets):
+    json.loads(text)  # validate
+    dirs = target_dirs(targets)
     if not dirs:
-        raise RuntimeError("未知的写入目标: " + str(targets))
+        raise RuntimeError("未找到可写的键位目录，请设置 QTSCRCPY_KEYMAP_DIR")
     written = []
     for d in dirs:
         os.makedirs(d, exist_ok=True)
@@ -104,7 +181,7 @@ def write_keymap(filename, text, targets):
 
 def list_files():
     files = set()
-    for d in (APPDATA_KEYMAP, DESKTOP_KEYMAP):
+    for d in keymap_dirs():
         if os.path.isdir(d):
             for n in os.listdir(d):
                 if n.lower().endswith(".json"):
@@ -139,8 +216,14 @@ class H(BaseHTTPRequestHandler):
                 with open(os.path.join(BASE, "index.html"), "rb") as f:
                     self._bytes(200, f.read(), "text/html; charset=utf-8")
             elif u.path == "/api/info":
-                self._json(200, {"desktop": DESKTOP_KEYMAP, "appdata": APPDATA_KEYMAP,
-                                 "devices": adb_devices(), "files": list_files(), "adb": find_adb()})
+                self._json(200, {
+                    "platform": sys.platform,
+                    "appdata": USER_KEYMAP_DIR,
+                    "desktop": TEMPLATE_KEYMAP_DIR,
+                    "devices": adb_devices(),
+                    "files": list_files(),
+                    "adb": find_adb(),
+                })
             elif u.path == "/api/keymap":
                 fn = q.get("file", ["cj2.json"])[0]
                 p, text = read_keymap(fn)
@@ -191,9 +274,12 @@ def serve():
     url = "http://127.0.0.1:%d" % port
     flog("server start " + url)
     print("=" * 64)
-    print(" QtScrcpy 键位映射编辑器")
-    print(" 浏览器地址: " + url)
-    print(" ★ 请保持本窗口打开！关闭本窗口 = 停止服务 ★")
+    print(" QtScrcpy Keymap Editor")
+    print(" URL: " + url)
+    print(" platform: " + sys.platform + "   adb: " + find_adb())
+    print(" runtime keymap: " + str(USER_KEYMAP_DIR))
+    print(" template keymap: " + str(TEMPLATE_KEYMAP_DIR))
+    print(" * Keep this window OPEN. Closing it stops the server. *")
     print("=" * 64)
     if "--no-open" not in sys.argv:
         threading.Timer(0.7, lambda: webbrowser.open(url)).start()
