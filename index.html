@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>QtScrcpy 键位映射编辑器</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.45 "Microsoft YaHei","Segoe UI",sans-serif;color:#e8e8e8;background:#1b1d21;display:flex;flex-direction:column;overflow:hidden}
+header{padding:6px 10px;background:#24262b;border-bottom:1px solid #333;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header .title{font-weight:700;margin-right:8px;color:#fff}
+header .paths{color:#7f8a99;font-size:11px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{background:#33383f;color:#e8e8e8;border:1px solid #4a4f57;border-radius:5px;padding:4px 9px;cursor:pointer;font-size:12px}
+button:hover{background:#3d434c}
+button.primary{background:#2f6fe0;border-color:#2f6fe0}
+button.primary:hover{background:#3a7cef}
+button.warn{background:#7a3b3b;border-color:#9a4a4a}
+input,select,textarea{background:#17191d;color:#e8e8e8;border:1px solid #3a3f47;border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit}
+main{flex:1;display:flex;min-height:0}
+#canvasWrap{flex:1;position:relative;overflow:hidden;background:#0f1113;display:flex;align-items:center;justify-content:center}
+canvas{display:block;cursor:crosshair}
+#hint{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:4px;font-size:12px;color:#cfd6e2;pointer-events:none;white-space:pre-line}
+aside{width:430px;min-width:380px;background:#202227;border-left:1px solid #333;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid #333;flex:0 0 auto}
+.tabs button{flex:1;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent;padding:8px;color:#aab}
+.tabs button.active{border-bottom-color:#2f6fe0;color:#fff;font-weight:700}
+.panel{flex:1;overflow:auto;padding:10px}
+.panel[hidden]{display:none}
+section{margin-bottom:14px}
+h4{margin:0 0 6px;font-size:12px;color:#9aa4b2;font-weight:600;letter-spacing:.5px}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+.row>label{min-width:70px;color:#9fb0c4;font-size:12px}
+.row input[type=number]{width:76px}
+.row input[type=text]{width:130px}
+.nodeList{border:1px solid #333;border-radius:6px;max-height:34vh;overflow:auto;background:#1a1c20}
+.nodeItem{padding:5px 8px;border-bottom:1px solid #2a2d33;cursor:pointer;display:flex;justify-content:space-between;gap:6px;font-size:12px;align-items:center}
+.nodeItem:last-child{border-bottom:0}
+.nodeItem:hover{background:#262a31}
+.nodeItem.sel{background:#1d3a63}
+.nodeItem .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nodeItem .badge{color:#7f8a99;font-size:11px}
+.nodeItem .del{color:#f66;border:0;background:transparent;cursor:pointer;font-size:14px;line-height:1}
+.log{flex:0 0 auto;font-size:11px;color:#8a94a2;white-space:pre-wrap;max-height:110px;overflow:auto;border-top:1px solid #333;padding:6px 10px;background:#1a1c1f}
+textarea#jsonText{width:100%;height:100%;min-height:420px;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.4}
+.small{font-size:11px;color:#7f8a99}
+.svc{font-size:12px;color:#6ad36a;font-weight:600}
+.svc.bad{color:#ff6b6b}
+.qk{padding:1px 6px;font-size:11px;border-radius:4px}
+.qk.adv{background:#2a3340}
+</style>
+</head>
+<body>
+<header>
+  <span class="title">QtScrcpy 键位编辑器</span>
+  <button id="btnCapture">从设备截图</button>
+  <button id="btnFile">打开本地图片</button>
+  <button id="btnPaste">粘贴图片</button>
+  <button id="btnCrop">自动去黑边</button>
+  <button id="btnFull">恢复整张</button>
+  <span style="width:8px"></span>
+  <label class="small">文件</label><input id="fileName" value="cj2.json" size="12">
+  <button id="btnReload">重新载入</button>
+  <select id="fileList" title="服务器上已有的键位文件"></select>
+  <label class="small">写入到</label>
+  <select id="target">
+    <option value="both">两份都写（推荐）</option>
+    <option value="appdata">仅运行时(AppData)</option>
+    <option value="desktop">仅模板(桌面)</option>
+  </select>
+  <button id="btnSave" class="primary">直接替换</button>
+  <button id="btnDownload">下载JSON</button>
+  <span id="svc" class="svc">● 服务在线</span>
+  <span class="paths" id="paths"></span>
+</header>
+<main>
+  <div id="canvasWrap">
+    <canvas id="cv"></canvas>
+    <div id="hint">请先「从设备截图」或「打开本地图片」</div>
+  </div>
+  <aside>
+    <div class="tabs">
+      <button data-tab="visual" class="active">可视化编辑</button>
+      <button data-tab="json">JSON 原文</button>
+    </div>
+    <div class="panel" id="tabVisual">
+      <section>
+        <h4>视角参数 (mouseMoveMap)</h4>
+        <div class="row"><label>startPos x</label><input type="number" id="mm_sx" step="0.01" min="0" max="1"></div>
+        <div class="row"><label>startPos y</label><input type="number" id="mm_sy" step="0.01" min="0" max="1"></div>
+        <div class="row"><label>speedRatioX</label><input type="number" id="mm_rx" step="0.05" min="0.001"><span class="small">越小越灵敏</span></div>
+        <div class="row"><label>speedRatioY</label><input type="number" id="mm_ry" step="0.05" min="0.001"></div>
+      </section>
+      <section>
+        <h4>小眼睛 smallEyes（视野）</h4>
+        <div class="row"><label>触发键</label><input type="text" id="se_key" style="width:110px"><button id="se_bind">⌨ 按下绑定</button></div>
+        <div class="row"><label>位置</label><input type="number" id="se_x" step="0.002" min="0" max="1" style="width:88px"><input type="number" id="se_y" step="0.002" min="0" max="1" style="width:88px"><button id="se_place">在图上放置</button></div>
+        <div class="small">类型固定为 KMT_CLICK（小眼睛＝普通点击）</div>
+      </section>
+      <section>
+        <h4>键位节点 <span class="small" id="nodeCount"></span></h4>
+        <div class="row">
+          <button id="btnAdd" class="primary">＋ 添加键位</button>
+          <span class="small">点画面放置 / 拖动标记调整</span>
+        </div>
+        <div class="nodeList" id="nodeList"></div>
+      </section>
+      <section id="editorSec">
+        <h4 id="editorTitle">选中节点后编辑</h4>
+        <div id="editor"></div>
+      </section>
+    </div>
+    <div class="panel" id="tabJson" hidden>
+      <div class="row"><button id="btnApplyJson">应用 JSON 到编辑器</button><span class="small">改完点这里同步</span></div>
+      <textarea id="jsonText" spellcheck="false"></textarea>
+    </div>
+    <div class="log" id="log"></div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const S = {
+  keymap: null, file: "cj2.json",
+  img: null, imgW: 0, imgH: 0,
+  crop: null,            // {x,y,w,h} in image px; null = full image
+  fit: null,             // {dx,dy,dw,dh} canvas px for the whole image
+  sel: -1, drag: false, placeMode: false, awaitKey: false, placeSmallEyes: false, dragSE: false,
+};
+
+function log(msg){ const el=$("log"); el.textContent += msg + "\n"; el.scrollTop = el.scrollHeight; }
+function setSvc(ok){ const el=$("svc"); if(!el) return; el.textContent = ok ? "● 服务在线" : "● 服务已断开（请重启）"; el.className = "svc" + (ok?"":" bad"); }
+async function ping(){ try { await api("/api/info"); setSvc(true); } catch(e){ setSvc(false); } }
+
+/* 按键绑定 */
+function codeToQt(code, key){
+  if(!code) code = "";
+  if(code.startsWith("Key")) return "Key_" + code.slice(3);
+  if(code.startsWith("Digit")) return "Key_" + code.slice(5);
+  if(/^F\d+$/.test(code)) return "Key_" + code;
+  const map = {Space:"Key_Space", Tab:"Key_Tab", Enter:"Key_Return", Escape:"Key_Escape",
+    Backspace:"Key_Backspace", Delete:"Key_Delete", Insert:"Key_Insert", Home:"Key_Home", End:"Key_End",
+    PageUp:"Key_PageUp", PageDown:"Key_PageDown",
+    ShiftLeft:"Key_Shift", ShiftRight:"Key_Shift", ControlLeft:"Key_Control", ControlRight:"Key_Control",
+    AltLeft:"Key_Alt", AltRight:"Key_Alt", MetaLeft:"Key_Meta", MetaRight:"Key_Meta",
+    ArrowUp:"Key_Up", ArrowDown:"Key_Down", ArrowLeft:"Key_Left", ArrowRight:"Key_Right",
+    Minus:"Key_Minus", Equal:"Key_Equal", BracketLeft:"Key_BracketLeft", BracketRight:"Key_BracketRight",
+    Semicolon:"Key_Semicolon", Comma:"Key_Comma", Period:"Key_Period", Slash:"Key_Slash",
+    Quote:"Key_Apostrophe", Backquote:"Key_QuoteLeft", Backslash:"Key_Backslash", CapsLock:"Key_CapsLock"};
+  return map[code] || null;
+}
+function updateHint(){
+  const el = $("hint"); if(!el) return;
+  if(S.awaitKey !== false){ el.textContent = "⌨ 请按键盘键；鼠标键请点右侧『进阶键』面板（Left/Middle/Right/X1/X2）；Esc 取消"; return; }
+  if(S.placeSmallEyes){ el.textContent = "请在小眼睛按钮的位置点一下"; return; }
+  if(!S.img){ el.textContent = "请先「从设备截图」或「打开本地图片」"; return; }
+  el.textContent = "图片: " + S.imgW + "x" + S.imgH + "\n点击标记选中/拖动；「＋添加键位」后点画面放置 → 直接按键绑定";
+}
+function bindKeyTo(k){
+  if(S.awaitKey === false) return;
+  if(S.awaitKey === "SE"){ ensureSE().key = k; }
+  else { const nodes = S.keymap.keyMapNodes, idx = S.awaitKey; if(idx>=0 && idx<nodes.length){ nodes[idx].key = k; delete nodes[idx]._new; } }
+  S.awaitKey = false;
+  renderAll(); syncJsonTab(); updateHint();
+  log("已绑定按键: " + k);
+}
+function cancelAwait(){
+  if(S.awaitKey === false) return;
+  if(typeof S.awaitKey === "number" && S.awaitKey >= 0){
+    const nodes = S.keymap.keyMapNodes, n = nodes[S.awaitKey];
+    if(n && n._new){ nodes.splice(S.awaitKey, 1); S.sel = -1; }
+  }
+  S.awaitKey = false;
+  renderAll(); syncJsonTab(); updateHint();
+  log("已取消按键绑定");
+}
+function startBindKey(idx){
+  S.awaitKey = idx; S.placeMode = false; updateHint(); renderAll();
+  log("请按键盘键；鼠标键请用右侧『进阶键』面板，Esc 取消");
+}
+function getSE(){
+  if(!S.keymap || !S.keymap.mouseMoveMap) return null;
+  const se = S.keymap.mouseMoveMap.smallEyes;
+  if(!se) return null;
+  return Array.isArray(se) ? (se[0] || null) : se;
+}
+function ensureSE(){
+  if(!S.keymap.mouseMoveMap) S.keymap.mouseMoveMap = {};
+  const mm = S.keymap.mouseMoveMap;
+  if(!mm.smallEyes){ mm.smallEyes = {comment:"小眼睛", type:"KMT_CLICK", key:"Key_Alt", pos:{x:0.75,y:0.3}, switchMap:false}; }
+  const se = mm.smallEyes;
+  if(Array.isArray(se)){ if(!se[0]) se[0] = {comment:"小眼睛", type:"KMT_CLICK", key:"Key_Alt", pos:{x:0.75,y:0.3}, switchMap:false}; if(!se[0].pos) se[0].pos={x:0.75,y:0.3}; return se[0]; }
+  if(!se.pos) se.pos = {x:0.75,y:0.3};
+  return se;
+}
+function hitSmallEyes(cx, cy){
+  const se = getSE(); if(!se || !se.pos || !S.fit) return false;
+  const p = normToCanvas(se.pos.x, se.pos.y);
+  return Math.hypot(p.x-cx, p.y-cy) < 14;
+}
+
+async function api(path, opt){
+  const r = await fetch(path, opt);
+  const t = await r.text();
+  let j; try { j = JSON.parse(t); } catch(e){ j = {raw:t}; }
+  if(!r.ok) throw new Error((j && j.error) || ("HTTP "+r.status));
+  return j;
+}
+
+/* ---------- 键位文件 ---------- */
+function ensureKeymap(obj){
+  if(!obj || typeof obj!=="object") obj = {};
+  if(!obj.mouseMoveMap) obj.mouseMoveMap = {startPos:{x:0.5,y:0.5}, speedRatioX:2.2, speedRatioY:1.0, speedRatio:10};
+  if(!obj.mouseMoveMap.startPos) obj.mouseMoveMap.startPos = {x:0.5,y:0.5};
+  if(!Array.isArray(obj.keyMapNodes)) obj.keyMapNodes = [];
+  if(!obj.switchKey) obj.switchKey = "Key_QuoteLeft";
+  return obj;
+}
+async function loadKeymap(){
+  S.file = $("fileName").value.trim() || "cj2.json";
+  log("读取键位文件: " + S.file);
+  const res = await api("/api/keymap?file=" + encodeURIComponent(S.file));
+  if(res.text){
+    S.keymap = ensureKeymap(JSON.parse(res.text));
+    log("已载入: " + res.path);
+  } else {
+    S.keymap = ensureKeymap(null);
+    log("服务器上没有 " + S.file + "，已用空白模板，保存时会新建。");
+  }
+  S.sel = -1;
+  renderAll();
+  syncJsonTab();
+}
+
+/* ---------- 图片 ---------- */
+function setImage(img){
+  S.img = img; S.imgW = img.naturalWidth; S.imgH = img.naturalHeight;
+  S.crop = null;
+  updateHint();
+  renderAll();
+}
+function loadFromURL(url){
+  const img = new Image();
+  img.onload = () => setImage(img);
+  img.onerror = () => log("图片加载失败: " + url);
+  img.src = url;
+}
+async function captureFromDevice(){
+  log("正在从设备截图...");
+  try{
+    const r = await api("/api/capture", {method:"POST"});
+    log("截图完成 " + r.w + "x" + r.h + "  设备 " + r.serial);
+    loadFromURL("/api/capture.png?t=" + Date.now());
+  }catch(e){ setSvc(false); log("截图失败: " + e.message + "\n若提示 Failed to fetch，说明命令行窗口已关闭，请重新双击「启动键位编辑器.bat」"); }
+}
+async function loadInfo(){
+  try{
+    const r = await api("/api/info");
+    $("paths").textContent = "运行时: " + r.appdata + "   |   设备: " + (r.devices.join(", ") || "无") ;
+    const sel = $("fileList");
+    sel.innerHTML = "";
+    r.files.forEach(f=>{ const o=document.createElement("option"); o.value=f; o.textContent=f; sel.appendChild(o); });
+    sel.value = S.file;
+  }catch(e){ log("info 失败: " + e.message); }
+}
+
+/* ---------- 坐标换算 ---------- */
+function frame(){ return S.crop || {x:0,y:0,w:S.imgW,h:S.imgH}; }
+function normToCanvas(nx, ny){
+  const f = frame(), fx = S.fit;
+  const px = f.x + nx * f.w, py = f.y + ny * f.h;
+  return {x: fx.dx + px * (fx.dw / S.imgW), y: fx.dy + py * (fx.dh / S.imgH)};
+}
+function canvasToNorm(cx, cy){
+  const f = frame(), fx = S.fit;
+  const px = (cx - fx.dx) / (fx.dw / S.imgW);
+  const py = (cy - fx.dy) / (fx.dh / S.imgH);
+  return {nx:(px - f.x) / f.w, ny:(py - f.y) / f.h};
+}
+
+/* ---------- 绘制 ---------- */
+function computeFit(){
+  const wrap = $("canvasWrap"), cv = $("cv");
+  const cw = wrap.clientWidth, ch = wrap.clientHeight;
+  cv.width = cw; cv.height = ch;
+  if(!S.img){ S.fit = null; return; }
+  const m = 24;
+  const sc = Math.min((cw - m*2) / S.imgW, (ch - m*2) / S.imgH);
+  const dw = S.imgW * sc, dh = S.imgH * sc;
+  S.fit = {dx:(cw-dw)/2, dy:(ch-dh)/2, dw, dh};
+}
+function nodePos(n){
+  if(n.type === "KMT_STEER_WHEEL") return n.centerPos || {x:0.1,y:0.7};
+  return n.pos || {x:0.5,y:0.5};
+}
+function draw(){
+  computeFit();
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(!S.img || !S.fit) return;
+  const f = S.fit;
+  ctx.drawImage(S.img, f.dx, f.dy, f.dw, f.dh);
+  // crop 框
+  const fr = frame();
+  if(S.crop){
+    const p0 = normToCanvas(0,0), p1 = normToCanvas(1,1);
+    ctx.strokeStyle = "#ffcf4d"; ctx.setLineDash([6,4]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(p0.x, p0.y, p1.x-p0.x, p1.y-p0.y); ctx.setLineDash([]);
+  }
+  // 节点
+  const nodes = S.keymap ? S.keymap.keyMapNodes : [];
+  nodes.forEach((n,i)=>{
+    const p = normToCanvas(nodePos(n).x, nodePos(n).y);
+    const isSel = i === S.sel;
+    ctx.beginPath(); ctx.arc(p.x, p.y, isSel?9:7, 0, Math.PI*2);
+    ctx.fillStyle = isSel ? "rgba(47,111,224,.85)" : "rgba(0,0,0,.35)";
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = isSel ? "#6fb0ff" : "#ffd24a"; ctx.stroke();
+    const label = (n.comment || n.key || n.type) + "";
+    ctx.font = "12px 'Microsoft YaHei'";
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(p.x+10, p.y-18, tw+8, 18);
+    ctx.fillStyle = "#fff"; ctx.fillText(label, p.x+14, p.y-4);
+  });
+  const se = S.keymap && S.keymap.mouseMoveMap ? (Array.isArray(S.keymap.mouseMoveMap.smallEyes)? S.keymap.mouseMoveMap.smallEyes[0] : S.keymap.mouseMoveMap.smallEyes) : null;
+  if(se && se.pos && se.pos.x!==undefined){
+    const p = normToCanvas(se.pos.x, se.pos.y);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(0,200,255,.35)"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#3ddcff"; ctx.stroke();
+    ctx.font = "12px 'Microsoft YaHei'";
+    const label = "小眼睛 " + (se.key||"");
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(p.x+10, p.y+2, tw+8, 18);
+    ctx.fillStyle = "#9fefff"; ctx.fillText(label, p.x+14, p.y+16);
+  }
+}
+function renderAll(){ draw(); renderNodeList(); renderEditor(); renderParams(); }
+
+/* ---------- 节点列表 / 编辑 ---------- */
+function getPos(n){ return nodePos(n); }
+function setPos(n, x, y){
+  if(n.type === "KMT_STEER_WHEEL"){ if(!n.centerPos) n.centerPos={x,y}; n.centerPos.x=x; n.centerPos.y=y; }
+  else { if(!n.pos) n.pos={x,y}; n.pos.x=x; n.pos.y=y; }
+}
+function renderNodeList(){
+  const list = $("nodeList"); list.innerHTML = "";
+  const nodes = S.keymap ? S.keymap.keyMapNodes : [];
+  $("nodeCount").textContent = "(" + nodes.length + ")";
+  nodes.forEach((n,i)=>{
+    const d = document.createElement("div");
+    d.className = "nodeItem" + (i===S.sel?" sel":"");
+    const nm = document.createElement("div"); nm.className="nm";
+    nm.textContent = (i+1) + ". " + (n.comment || n.key || n.type);
+    const badge = document.createElement("span"); badge.className="badge";
+    badge.textContent = (n.key || n.type) + "  ";
+    const del = document.createElement("button"); del.className="del"; del.textContent="×"; del.title="删除";
+    del.onclick = (e)=>{ e.stopPropagation(); nodes.splice(i,1); if(S.sel>=i) S.sel--; renderAll(); syncJsonTab(); };
+    d.appendChild(nm); d.appendChild(badge); d.appendChild(del);
+    d.onclick = ()=>{ S.awaitKey = false; S.sel = i; renderAll(); updateHint(); };
+    list.appendChild(d);
+  });
+}
+function field(label, id, val, type="text", step){
+  const w = document.createElement("div"); w.className="row";
+  const l = document.createElement("label"); l.textContent=label;
+  const inp = document.createElement("input"); inp.id=id; inp.type=type; inp.value=val;
+  if(step) inp.step=step;
+  w.appendChild(l); w.appendChild(inp); return w;
+}
+function renderEditor(){
+  const box = $("editor"); box.innerHTML = "";
+  const nodes = S.keymap ? S.keymap.keyMapNodes : [];
+  if(S.sel<0 || S.sel>=nodes.length){ $("editorTitle").textContent = "选中节点后编辑（上方列表点一下）"; return; }
+  const n = nodes[S.sel];
+  $("editorTitle").textContent = "编辑节点 #" + (S.sel+1);
+  const mk = (label, k, type, step)=>{
+    const w = document.createElement("div"); w.className="row";
+    const l = document.createElement("label"); l.textContent=label;
+    const inp = document.createElement("input"); inp.type=type||"text"; inp.value=(n[k]!==undefined?n[k]:"");
+    if(step) inp.step=step;
+    inp.oninput = ()=>{ n[k] = inp.type==="number"?parseFloat(inp.value||"0"):inp.value; if(["pos"].includes(k)||["centerPos"].includes(k)) draw(); };
+    w.appendChild(l); w.appendChild(inp); box.appendChild(w);
+  };
+  // comment
+  const w1 = document.createElement("div"); w1.className="row";
+  const l1 = document.createElement("label"); l1.textContent="备注";
+  const i1 = document.createElement("input"); i1.type="text"; i1.value=n.comment||""; i1.style.width="200px";
+  i1.oninput = ()=>{ n.comment=i1.value; renderNodeList(); draw(); };
+  w1.appendChild(l1); w1.appendChild(i1); box.appendChild(w1);
+  // key
+  const w2 = document.createElement("div"); w2.className="row";
+  const l2 = document.createElement("label"); l2.textContent="按键";
+  const i2 = document.createElement("input"); i2.type="text"; i2.value=n.key||""; i2.style.width="110px";
+  i2.oninput = ()=>{ n.key=i2.value; renderNodeList(); syncJsonTab(); };
+  const kb = document.createElement("button"); kb.textContent="⌨ 按下绑定"; kb.title="点它后直接按键盘键/鼠标键";
+  kb.onclick = ()=>startBindKey(S.sel);
+  w2.appendChild(l2); w2.appendChild(i2); w2.appendChild(kb); box.appendChild(w2);
+  // 常用键快捷面板
+  const quick = ["Key_W","Key_A","Key_S","Key_D","Key_Q","Key_E","Key_R","Key_C","Key_Z","Key_V","Key_1","Key_2","Key_3","Key_4","Key_5","Key_Tab","Key_Space","Key_M","Key_F","Key_G","Key_T","Key_Shift"];
+  const adv = ["LeftButton","MiddleButton","RightButton","XButton1","XButton2","Key_F1","Key_F2","Key_F3","Key_F4","Key_F5","Key_F6","Key_F7","Key_F8","Key_F9","Key_F10","Key_F11","Key_F12","Key_Up","Key_Down","Key_Left","Key_Right","Key_Insert","Key_Delete","Key_Home","Key_End","Key_PageUp","Key_PageDown","Key_Minus","Key_Equal","Key_BracketLeft","Key_BracketRight","Key_Backslash","Key_Semicolon","Key_Apostrophe","Key_Comma","Key_Period","Key_Slash","Key_QuoteLeft","Key_CapsLock","Key_Control","Key_Alt"];
+  const mkRow = (arr, cls)=>{
+    const w = document.createElement("div"); w.className = "row";
+    arr.forEach(k=>{
+      const b = document.createElement("button"); b.className = "qk " + (cls||""); b.title = k;
+      b.textContent = k.replace("Key_","").replace("Button","");
+      b.onclick = ()=>{ n.key = k; renderEditor(); renderNodeList(); syncJsonTab(); };
+      w.appendChild(b);
+    });
+    return w;
+  };
+  box.appendChild(mkRow(quick, ""));
+  const advLabel = document.createElement("div"); advLabel.className = "small";
+  advLabel.textContent = "进阶键（XButton1=鼠标4/侧后退，XButton2=鼠标5/侧前进）";
+  box.appendChild(advLabel);
+  box.appendChild(mkRow(adv, "adv"));
+  // type
+  const w3 = document.createElement("div"); w3.className="row";
+  const l3 = document.createElement("label"); l3.textContent="类型";
+  const s3 = document.createElement("select");
+  ["KMT_CLICK","KMT_CLICK_TWICE","KMT_STEER_WHEEL"].forEach(t=>{ const o=document.createElement("option"); o.value=t;o.textContent=t; s3.appendChild(o); });
+  s3.value = n.type || "KMT_CLICK";
+  s3.onchange = ()=>{ n.type = s3.value; renderEditor(); renderNodeList(); draw(); };
+  w3.appendChild(l3); w3.appendChild(s3); box.appendChild(w3);
+  if(n.type === "KMT_STEER_WHEEL"){
+    const cp = n.centerPos || {x:0.1,y:0.7};
+    const posRow = document.createElement("div"); posRow.className="row";
+    const lp = document.createElement("label"); lp.textContent="centerPos";
+    posRow.appendChild(lp);
+    ["x","y"].forEach(ax=>{
+      const inp=document.createElement("input"); inp.type="number"; inp.step="0.005"; inp.value=cp[ax]!==undefined?cp[ax]:0;
+      inp.style.width="76px";
+      inp.oninput=()=>{ cp[ax]=parseFloat(inp.value||"0"); if(!n.centerPos)n.centerPos=cp; draw(); syncJsonTab(); };
+      posRow.appendChild(inp);
+    });
+    box.appendChild(posRow);
+    // keys + offsets
+    const cfg = [["leftKey","leftOffset"],["rightKey","rightOffset"],["upKey","upOffset"],["downKey","downOffset"]];
+    cfg.forEach(([kk,ok])=>{
+      const r = document.createElement("div"); r.className="row";
+      const l = document.createElement("label"); l.textContent=kk.replace("Key","")+" 键";
+      const ki = document.createElement("input"); ki.type="text"; ki.value=n[kk]||""; ki.style.width="110px";
+      ki.oninput=()=>{ n[kk]=ki.value; syncJsonTab(); };
+      const oi = document.createElement("input"); oi.type="number"; oi.step="0.01"; oi.value=n[ok]!==undefined?n[ok]:0.1; oi.style.width="76px";
+      oi.oninput=()=>{ n[ok]=parseFloat(oi.value||"0"); syncJsonTab(); };
+      r.appendChild(l); r.appendChild(ki); r.appendChild(document.createTextNode(" 偏移")); r.appendChild(oi);
+      box.appendChild(r);
+    });
+  } else {
+    const p = n.pos || {x:0.5,y:0.5};
+    const r = document.createElement("div"); r.className="row";
+    const l = document.createElement("label"); l.textContent="坐标";
+    r.appendChild(l);
+    ["x","y"].forEach(ax=>{
+      const inp=document.createElement("input"); inp.type="number"; inp.step="0.002"; inp.value=p[ax]!==undefined?p[ax]:0; inp.style.width="88px";
+      inp.oninput=()=>{ p[ax]=parseFloat(inp.value||"0"); if(!n.pos)n.pos=p; draw(); syncJsonTab(); };
+      r.appendChild(inp);
+    });
+    box.appendChild(r);
+    // switchMap
+    const w4 = document.createElement("div"); w4.className="row";
+    const l4 = document.createElement("label"); l4.textContent="switchMap";
+    const c4 = document.createElement("input"); c4.type="checkbox"; c4.checked=!!n.switchMap;
+    c4.onchange=()=>{ n.switchMap = c4.checked; syncJsonTab(); };
+    const t4 = document.createElement("span"); t4.className="small"; t4.textContent="（点击后释放鼠标，用于地图/背包）";
+    w4.appendChild(l4); w4.appendChild(c4); w4.appendChild(t4); box.appendChild(w4);
+  }
+  const del = document.createElement("button"); del.className="warn"; del.textContent="删除此节点";
+  del.onclick=()=>{ nodes.splice(S.sel,1); S.sel=-1; renderAll(); syncJsonTab(); };
+  box.appendChild(del);
+}
+function renderParams(){
+  if(!S.keymap) return;
+  const mm = S.keymap.mouseMoveMap || {};
+  const sp = mm.startPos || {x:0.5,y:0.5};
+  $("mm_sx").value = sp.x; $("mm_sy").value = sp.y;
+  $("mm_rx").value = mm.speedRatioX!==undefined?mm.speedRatioX:2.2;
+  $("mm_ry").value = mm.speedRatioY!==undefined?mm.speedRatioY:1.0;
+  const se = getSE();
+  $("se_key").value = se ? (se.key||"") : "Key_Alt";
+  $("se_x").value = se && se.pos ? se.pos.x : "";
+  $("se_y").value = se && se.pos ? se.pos.y : "";
+}
+function bindParams(){
+  const upd = ()=>{
+    if(!S.keymap) return;
+    const mm = S.keymap.mouseMoveMap;
+    if(!mm.startPos) mm.startPos={x:0.5,y:0.5};
+    mm.startPos.x = parseFloat($("mm_sx").value||"0.5");
+    mm.startPos.y = parseFloat($("mm_sy").value||"0.5");
+    mm.speedRatioX = parseFloat($("mm_rx").value||"2.2");
+    mm.speedRatioY = parseFloat($("mm_ry").value||"1.0");
+    syncJsonTab();
+  };
+  ["mm_sx","mm_sy","mm_rx","mm_ry"].forEach(id=>$(id).oninput = upd);
+}
+
+/* ---------- 画布交互 ---------- */
+function canvasPos(ev){
+  const cv = $("cv"), r = cv.getBoundingClientRect();
+  return {x:(ev.clientX-r.left)*cv.width/r.width, y:(ev.clientY-r.top)*cv.height/r.height};
+}
+function hitNode(cx, cy){
+  const nodes = S.keymap ? S.keymap.keyMapNodes : [];
+  let best=-1, bd=1e9;
+  nodes.forEach((n,i)=>{
+    const p = normToCanvas(nodePos(n).x, nodePos(n).y);
+    const d = Math.hypot(p.x-cx, p.y-cy);
+    if(d < 14 && d < bd){ bd=d; best=i; }
+  });
+  return best;
+}
+function bindCanvas(){
+  const cv = $("cv");
+  cv.addEventListener("pointerdown", ev=>{
+    if(!S.img || !S.fit) return;
+    if(S.awaitKey !== false){
+      cancelAwait();
+      return;
+    }
+    if(S.placeSmallEyes){
+      const c0 = canvasPos(ev), nrm0 = canvasToNorm(c0.x, c0.y);
+      const se = ensureSE(); se.pos = {x:clamp(nrm0.nx), y:clamp(nrm0.ny)};
+      S.placeSmallEyes = false; renderAll(); syncJsonTab(); updateHint();
+      log("小眼睛位置已设为 (" + nrm0.nx.toFixed(3) + ", " + nrm0.ny.toFixed(3) + ")");
+      return;
+    }
+    const c = canvasPos(ev);
+    if(hitSmallEyes(c.x, c.y)){ S.dragSE = true; cv.setPointerCapture(ev.pointerId); return; }
+    const hit = hitNode(c.x, c.y);
+    if(S.placeMode){
+      S.placeMode = false;
+      const nrm = canvasToNorm(c.x, c.y);
+      const nodes = S.keymap.keyMapNodes;
+      const n = {comment:"新键位", type:"KMT_CLICK", key:"Key_1", pos:{x:clamp(nrm.nx), y:clamp(nrm.ny)}, switchMap:false, _new:true};
+      nodes.push(n); S.sel = nodes.length-1; S.drag = false;
+      renderAll(); syncJsonTab();
+      log("已放置位置 (" + nrm.nx.toFixed(3) + ", " + nrm.ny.toFixed(3) + ")");
+      startBindKey(S.sel);
+      return;
+    }
+    if(hit >= 0){ S.sel = hit; S.drag = true; cv.setPointerCapture(ev.pointerId); renderAll(); }
+    else { S.sel = -1; renderAll(); }
+  });
+  cv.addEventListener("pointermove", ev=>{
+    if(S.dragSE){ const c=canvasPos(ev), nrm=canvasToNorm(c.x,c.y); const se=getSE(); if(se){ se.pos={x:clamp(nrm.nx),y:clamp(nrm.ny)}; draw(); syncJsonTab(); } return; }
+    if(!S.drag || S.sel<0 || !S.img) return;
+    const c = canvasPos(ev), nrm = canvasToNorm(c.x, c.y);
+    const n = S.keymap.keyMapNodes[S.sel];
+    setPos(n, clamp(nrm.nx), clamp(nrm.ny));
+    draw(); syncJsonTab();
+  });
+  cv.addEventListener("pointerup", ev=>{ S.drag = false; S.dragSE = false; });
+  cv.addEventListener("pointercancel", ev=>{ S.drag = false; });
+}
+function clamp(v){ return Math.max(0, Math.min(1, v)); }
+
+/* ---------- 自动去黑边 ---------- */
+function autoCrop(){
+  if(!S.img){ log("请先载入图片"); return; }
+  const c = document.createElement("canvas"); c.width = S.imgW; c.height = S.imgH;
+  const x = c.getContext("2d"); x.drawImage(S.img, 0, 0);
+  let data;
+  try { data = x.getImageData(0,0,S.imgW,S.imgH).data; } catch(e){ log("无法读取像素（跨域）"); return; }
+  const W = S.imgW, H = S.imgH;
+  const dark = (p)=>{ const i=p*4; return (data[i]<42 && data[i+1]<42 && data[i+2]<42); };
+  const rowDark = new Float32Array(H), colDark = new Float32Array(W);
+  for(let yy=0; yy<H; yy++){ let d=0; for(let xx=0; xx<W; xx++){ if(dark(yy*W+xx)) d++; } rowDark[yy]=d/W; }
+  for(let xx=0; xx<W; xx++){ let d=0; for(let yy=0; yy<H; yy++){ if(dark(yy*W+xx)) d++; } colDark[xx]=d/H; }
+  let t=0,b=H-1,l=0,r=W-1;
+  while(t<H-1 && rowDark[t]>0.92) t++;
+  while(b>t && rowDark[b]>0.92) b--;
+  while(l<W-1 && colDark[l]>0.92) l++;
+  while(r>l && colDark[r]>0.92) r--;
+  if(t<=0 && b>=H-1 && l<=0 && r>=W-1){ log("没有检测到明显的黑边"); return; }
+  S.crop = {x:l, y:t, w:(r-l+1), h:(b-t+1)};
+  log("已去除黑边: x="+l+" y="+t+" w="+(r-l+1)+" h="+(b-t+1));
+  renderAll();
+}
+function resetCrop(){ S.crop = null; log("已恢复整张图片"); renderAll(); }
+
+/* ---------- JSON ---------- */
+function buildJsonText(){ return JSON.stringify(S.keymap, (k,v)=> (k==="_new"? undefined : v), "\t"); }
+function syncJsonTab(){ if(S.keymap) $("jsonText").value = buildJsonText(); }
+function applyJsonTab(){
+  try{
+    S.keymap = ensureKeymap(JSON.parse($("jsonText").value));
+    S.sel = -1; renderAll(); log("JSON 已应用");
+  }catch(e){ log("JSON 解析失败: " + e.message); }
+}
+async function saveToServer(){
+  try{
+    const text = buildJsonText();
+    JSON.parse(text);
+    const fn = $("fileName").value.trim() || "cj2.json";
+    const target = $("target").value;
+    const res = await api("/api/keymap?file=" + encodeURIComponent(fn) + "&target=" + target, {method:"POST", headers:{"Content-Type":"application/json"}, body:text});
+    log("已写入:\n" + res.written.join("\n"));
+  }catch(e){ log("保存失败: " + e.message); }
+}
+function download(){
+  const blob = new Blob([buildJsonText()], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = $("fileName").value.trim() || "keymap.json";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- 事件绑定 ---------- */
+function bindUI(){
+  $("btnCapture").onclick = captureFromDevice;
+  $("btnFile").onclick = ()=>{ const f=document.createElement("input"); f.type="file"; f.accept="image/*"; f.onchange=()=>{ const file=f.files[0]; if(!file)return; const rd=new FileReader(); rd.onload=()=>loadFromURL(rd.result); rd.readAsDataURL(file); }; f.click(); };
+  $("btnPaste").onclick = ()=>log("可直接在页面按 Ctrl+V 粘贴截图");
+  $("btnCrop").onclick = autoCrop;
+  $("btnFull").onclick = resetCrop;
+  $("btnReload").onclick = loadKeymap;
+  $("fileList").onchange = ()=>{ $("fileName").value = $("fileList").value; loadKeymap(); };
+  $("btnAdd").onclick = ()=>{ S.awaitKey = false; S.placeMode = true; updateHint(); log("请在画面上点击要放置的位置，随后直接按键盘键绑定"); };
+  $("btnSave").onclick = saveToServer;
+  $("btnDownload").onclick = download;
+  $("btnApplyJson").onclick = applyJsonTab;
+  document.querySelectorAll(".tabs button").forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      const v = b.dataset.tab;
+      $("tabVisual").hidden = v!=="visual";
+      $("tabJson").hidden = v!=="json";
+      if(v==="json") syncJsonTab();
+    };
+  });
+  window.addEventListener("resize", ()=>draw());
+  document.addEventListener("paste", ev=>{
+    const items = ev.clipboardData && ev.clipboardData.items;
+    if(!items) return;
+    for(const it of items){ if(it.type.startsWith("image/")){ const f=it.getAsFile(); const rd=new FileReader(); rd.onload=()=>loadFromURL(rd.result); rd.readAsDataURL(f); log("已粘贴图片"); return; } }
+  });
+  $("se_bind").onclick = ()=>{ ensureSE(); S.awaitKey = "SE"; S.placeSmallEyes=false; updateHint(); log("请按小眼睛的触发键，Esc 取消"); };
+  $("se_place").onclick = ()=>{ ensureSE(); S.placeSmallEyes = true; S.awaitKey=false; updateHint(); log("请在小眼睛按钮位置点一下"); };
+  $("se_key").oninput = ()=>{ const se=ensureSE(); se.key=$("se_key").value; syncJsonTab(); };
+  $("se_x").oninput = ()=>{ const se=ensureSE(); se.pos.x=parseFloat($("se_x").value||"0"); draw(); syncJsonTab(); };
+  $("se_y").oninput = ()=>{ const se=ensureSE(); se.pos.y=parseFloat($("se_y").value||"0"); draw(); syncJsonTab(); };
+  bindParams();
+  bindCanvas();
+  document.addEventListener("keydown", ev=>{
+    if(S.awaitKey === false) return;
+    if(ev.key === "Escape"){ cancelAwait(); return; }
+    const k = codeToQt(ev.code, ev.key);
+    if(k){ ev.preventDefault(); bindKeyTo(k); }
+  });
+}
+
+/* ---------- 启动 ---------- */
+(async function(){
+  bindUI();
+  await loadInfo();
+  await loadKeymap();
+  $("fileName").value = S.file;
+  ping();
+  setInterval(ping, 4000);
+})();
+</script>
+</body>
+</html>
