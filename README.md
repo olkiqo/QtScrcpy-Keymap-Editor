@@ -1,5 +1,7 @@
 # QtScrcpy 键位映射编辑器
 
+**[English](README_EN.md) | 简体中文**
+
 ![banner](docs/banner.png)
 
 一个基于网页的 **QtScrcpy 键位映射可视化编辑器**：载入游戏截图 → 在画面上点选/拖动键位 → 自动生成 JSON → 一键写回 QtScrcpy（自动备份）。
