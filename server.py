@@ -47,6 +47,8 @@ elif IS_MAC:
     ]
     TEMPLATE_CANDIDATES = [
         os.path.join(QTDIR, "keymap"),
+        os.path.join(QTDIR, "QtScrcpy.app", "Contents", "MacOS", "keymap"),
+        os.path.join(QTDIR, "QtScrcpy.app", "Contents", "Resources", "keymap"),
         os.path.join(QTDIR, "Contents", "MacOS", "keymap"),
         os.path.join(QTDIR, "Contents", "Resources", "keymap"),
         os.path.join(QTDIR, "..", "keymap"),
